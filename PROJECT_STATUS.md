@@ -21,7 +21,7 @@
 
 ### Ajout du 11 décembre 2026 : validation du combat PvE avancé
 
-Les [correctifs et leur validation](Documentation/AdvancedCombat/Validation-2026-12-11.fr.md) sont préparés localement sur `codex/advanced-pve-validation`, depuis `main` après la PR 285. Ils protègent les fenêtres d'esquive/parade/riposte, corrigent le panneau d'endurance et les touches du tutoriel, et livrent les huit sons existants au client et à l'éditeur. Les tests automatisés, les 36 aperçus EN/FR/ES et deux cycles du serveur sur la copie SQLite isolée passent. La recette connectée, l'écoute et les essais avec plusieurs joueurs restent à effectuer. Les clients installés, dont Intel HD 3000, sont conservés séparément ; cette branche n'est pas encore publiée ni fusionnée.
+Les [correctifs et leur validation](Documentation/AdvancedCombat/Validation-2026-12-11.fr.md) sont préparés localement sur `codex/advanced-pve-validation`, depuis `main` après la PR 285. Ils protègent les fenêtres d'esquive/parade/riposte, corrigent le panneau d'endurance et les touches du tutoriel, et livrent les huit sons existants au client et à l'éditeur. Les tests automatisés, les 36 aperçus EN/FR/ES et deux cycles du serveur sur la copie SQLite isolée passent. Nicolas confirme la recette en jeu le 11 décembre (« tout est testé »). Les clients installés, dont Intel HD 3000, sont conservés séparément ; cette branche n'est pas encore publiée ni fusionnée.
 
 ### Ajout du 25 novembre 2026 : validation des commandes d’artisanat
 

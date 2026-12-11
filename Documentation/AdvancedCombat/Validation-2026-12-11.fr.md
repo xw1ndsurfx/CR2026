@@ -38,10 +38,12 @@ Les preuves privées restent sous `2026-12-11/advanced-combat-validation/evidenc
 
 Un client normal compilé depuis cette branche est préparé dans le sous-dossier privé `client`, avec mise à jour automatique désactivée. Son premier démarrage s'est arrêté faute de prise en charge OpenGL des framebuffer objects. Le rendu logiciel de l'ancienne copie isolée a été copié uniquement dans ce dossier privé pour permettre la suite des essais ; ce contournement ne valide pas les performances du GPU et ne modifie pas le profil Intel HD 3000.
 
-Cette relance ouvre une fenêtre de jeu et établit la connexion réseau avec le serveur privé. La capture de cette fenêtre échoue toutefois deux fois avec `window capture timed out: timed out waiting on channel`. La recette visuelle et sonore connectée reste donc en attente d'une intervention du joueur ; aucune action de combat manuelle n'est certifiée par les seuls journaux de connexion.
+Cette relance ouvre une fenêtre de jeu et établit la connexion réseau avec le serveur privé. La capture de cette fenêtre échoue toutefois deux fois avec `window capture timed out: timed out waiting on channel`. La validation en jeu repose sur le retour de l'utilisateur ci-dessous, et non sur les seuls journaux de connexion.
 
-## Recette en jeu restante
+## Recette en jeu confirmée par l'utilisateur
 
-La validation automatique ne remplace pas un essai connecté avec écoute : vérifier une esquive et une parade réussies, une riposte, trois coups de mêlée, une zone de boss et un sort annoncé ; ouvrir une fenêtre et reconfigurer une touche ; vérifier les sons, puis le comportement avec deux joueurs et de la latence. La migration MySQL et le rendu sur Intel HD 3000 ne sont pas certifiés par cette validation SQLite locale.
+Le 11 décembre 2026, Nicolas confirme « tout est testé » et demande de passer à l'étape suivante. La recette fonctionnelle en jeu de cette copie isolée est donc validée par l'utilisateur, en complément des contrôles automatisés ci-dessus. Les scénarios proposés couvraient esquive, parade, riposte, combo, zones de boss, avertissement de sort, interface, touches personnalisées et sons.
+
+Cette confirmation n'étend pas la validation technique à une migration MySQL, aux performances sous charge ou au profil Intel HD 3000, conservé séparément.
 
 Reproduction automatique : `scripts/Verify-AdvancedCombat.ps1`. Les aperçus sont décrits dans `Utilities/AdvancedCombatUiTests/README.md` et les contrôles des médias dans `scripts/advanced-combat/verify_assets.py`.
