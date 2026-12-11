@@ -3,6 +3,8 @@ using Intersect.Client.Framework.GenericClasses;
 using Intersect.Client.Framework.Gwen;
 using Intersect.Client.Framework.Gwen.Control;
 using Intersect.Client.Localization;
+using Intersect.Client.Core.Controls;
+using Intersect.Client.Framework.Input;
 using Intersect.Framework.Core;
 using Intersect.Framework.Core.Tutorials;
 using Intersect.Network.Packets.Server;
@@ -12,7 +14,7 @@ using SkinBase = Intersect.Client.Framework.Gwen.Skin.Base;
 namespace Intersect.Client.Interface.Game;
 
 /// <summary>
-/// Compact, movable bronze/gold endurance HUD. It never assumes a client-predicted
+/// Compact bronze/gold endurance HUD above the action bars. It never assumes a client-predicted
 /// stamina value: every update is the authoritative value sent by the server.
 /// </summary>
 internal sealed class AdvancedCombatHud : Base
@@ -94,14 +96,29 @@ internal sealed class AdvancedCombatHud : Base
     internal void SetTrainingHint(TutorialObjective? objective)
     {
         _trainingObjective = objective;
-        _training.Text = objective switch
+        _training.Text = TrainingText(objective, KeyCaption);
+        EventPanelText.Fit(_training, _training.Text, 10, 8);
+    }
+
+    internal static string TrainingText(TutorialObjective? objective, Func<Control, string> keyCaption) =>
+        objective switch
         {
-            TutorialObjective.CombatDodge => ClientLanguages.Text("Training: dodge (Shift)"),
-            TutorialObjective.CombatPerfectParry => ClientLanguages.Text("Training: parry (Q)"),
-            TutorialObjective.CombatCounterattack => ClientLanguages.Text("Training: counter (R)"),
-            TutorialObjective.CombatFinisher => ClientLanguages.Text("Training: combo (E)"),
+            TutorialObjective.CombatDodge => ClientLanguages.Format("Training: dodge ({0})", keyCaption(Control.Dodge)),
+            TutorialObjective.CombatPerfectParry => ClientLanguages.Format("Training: parry ({0})", keyCaption(Control.Block)),
+            TutorialObjective.CombatCounterattack => ClientLanguages.Format("Training: counter ({0})", keyCaption(Control.CounterAttack)),
+            TutorialObjective.CombatFinisher => ClientLanguages.Format("Training: combo ({0})", keyCaption(Control.AttackInteract)),
             _ => string.Empty,
         };
+
+    private static string KeyCaption(Control control)
+    {
+        try
+        {
+            if (Controls.ActiveControls.TryGetMappingFor(control, out var mapping))
+                return Hotbar.HotBarWindow.NavalKeyCaption(mapping.Bindings.FirstOrDefault(binding => binding.Key != Keys.None));
+        }
+        catch (InvalidOperationException) { /* Input can be unavailable while constructing the HUD. */ }
+        return "-";
     }
 
     internal void NotifyBossEnrage()
@@ -154,14 +171,24 @@ internal sealed class AdvancedCombatHud : Base
         }
     }
 
-    internal void Update(GameInterface gameInterface)
+    internal static Rectangle LayoutFor(int width, int height, Rectangle? actionBar = null)
+    {
+        var top = actionBar?.Y ?? height - 107;
+        var center = actionBar is { } bar ? bar.X + bar.Width / 2 : width / 2;
+        return new Rectangle(Math.Clamp(center - 138, 0, Math.Max(0, width - 276)),
+            Math.Clamp(top - 145, 0, Math.Max(0, height - 137)), 276, 137);
+    }
+
+    internal void Update(Rectangle? actionBar = null)
     {
         if (IsHidden)
             return;
 
         var w = Parent?.Width ?? Width;
         var h = Parent?.Height ?? Height;
-        SetPosition(Math.Max(0, (w - Width) / 2), Math.Max(0, h - Height - 115));
+        var layout = LayoutFor(w, h, actionBar);
+        SetPosition(layout.X, layout.Y);
+        SetTrainingHint(_trainingObjective);
         var cooldown = Math.Max(0L, _dodgeReadyAt - Timing.Global.Milliseconds);
         _controls.Text = cooldown > 0
             ? ClientLanguages.Format("Dodge in {0:0.0}s", cooldown / 1000d)

@@ -6,7 +6,8 @@
 		"Server/resources",
 		"Client and Editor/resources/ocean",
 		"Client and Editor/resources/gui/fishing",
-		"Client and Editor/resources/sounds/fishing"
+		"Client and Editor/resources/sounds/fishing",
+		"Client and Editor/resources/sounds/advanced-combat"
 	],
 	"includes": [
 		{
@@ -48,6 +49,10 @@
 		{
 			"source": "resources/sounds/fishing/**",
 			"target": "Client and Editor/resources/sounds/fishing"
+		},
+		{
+			"source": "resources/sounds/advanced-combat/**",
+			"target": "Client and Editor/resources/sounds/advanced-combat"
 		}
 	],
 	"name": "patch",

@@ -7369,6 +7369,26 @@
       "fr": "Entraînement : combo (E)",
       "es": "Práctica: combo (E)"
     },
+    "Training: dodge ({0})": {
+      "en": "Training: dodge ({0})",
+      "fr": "Entraînement : esquive ({0})",
+      "es": "Práctica: esquivar ({0})"
+    },
+    "Training: parry ({0})": {
+      "en": "Training: parry ({0})",
+      "fr": "Entraînement : parade ({0})",
+      "es": "Práctica: parada ({0})"
+    },
+    "Training: counter ({0})": {
+      "en": "Training: counter ({0})",
+      "fr": "Entraînement : riposte ({0})",
+      "es": "Práctica: contraataque ({0})"
+    },
+    "Training: combo ({0})": {
+      "en": "Training: combo ({0})",
+      "fr": "Entraînement : combo ({0})",
+      "es": "Práctica: combo ({0})"
+    },
     "Refresh local resources": {
       "en": "Refresh local resources",
       "fr": "Actualiser les ressources locales",
