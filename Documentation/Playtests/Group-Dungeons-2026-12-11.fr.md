@@ -36,9 +36,11 @@ Répertoire privé : `%USERPROFILE%/Documents/Codex/2026-12-11/group-dungeons-va
 - La branche et l'installation Intel HD 3000, le client normal installé et CURRENT CLIENT & EDITOR ne sont pas modifiés.
 - Preuves détaillées et rendus dans `validation-local/group-dungeons`, `validation-local/matchmaking-ui` et le sous-dossier privé `evidence`. Les bases et données privées sont exclues de Git.
 
-## Recette connectée restante
+## Validation connectée et contrôles restants
 
-La validation automatique utilise le vrai runtime serveur et la vraie téléportation, mais des participants de test sans clients réseau connectés. L'écoute des sons et la recette suivante avec deux vrais comptes restent à confirmer :
+Le départ en donjon avec deux comptes a été confirmé par Nicolas après la recette sur la copie isolée. Cette confirmation porte sur le départ à deux ; elle ne vaut pas validation de tous les scénarios ci-dessous ni de l'écoute des sons.
+
+La validation automatique utilise le vrai runtime serveur et la vraie téléportation, mais des participants de test sans clients réseau connectés. La recette de référence est conservée pour les contrôles complémentaires en jeu :
 
 1. Connecter deux personnages sur le serveur local, au moins niveau 5, hors combat et dans le monde public.
 2. Ouvrir **Lobby → Trouver une aventure**, choisir **Dungeon 6**, rechercher séparément puis vérifier que chacun reçoit la proposition et le son associé.
@@ -47,4 +49,4 @@ La validation automatique utilise le vrai runtime serveur et la vraie téléport
 5. Dans une tentative active, déconnecter/reconnecter un membre ; vérifier sa position, le groupe et le maintien des objectifs.
 6. Abandonner avec un seul membre ; vérifier sa sortie et le maintien de l'autre. Terminer avec le membre restant, ouvrir le coffre et vérifier une seule attribution des récompenses.
 
-Ne pas déclarer la recette connectée ni l'activation en production terminées avant ces confirmations. Publication et fusion de cette branche restent à demander séparément.
+L'écoute des sons, le refus, l'expiration, la reconnexion, l'abandon individuel et les récompenses restent à confirmer en session connectée. L'activation en production n'est pas effectuée. La publication de la branche et l'ouverture d'une PR sont autorisées ; la fusion reste une étape distincte.
