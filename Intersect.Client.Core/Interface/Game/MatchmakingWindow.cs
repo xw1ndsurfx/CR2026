@@ -82,7 +82,11 @@ internal sealed class MatchmakingWindow : Window
     }
     internal void Apply(MatchmakingView state, bool open)
     {
-        var previous = _state; _state = state; _applying = true;
+        var previous = _state;
+        var scroll = state.ConfirmationId == previous.ConfirmationId && state.EntryId == previous.EntryId &&
+                     state.Members.Select(m => m.Id).SequenceEqual(previous.Members.Select(m => m.Id))
+            ? _members.VerticalScrollBar.ScrollAmount : 0;
+        _state = state; _applying = true;
         _receivedAt = Environment.TickCount64;
         _readyDeadline = _receivedAt + Math.Clamp(state.ConfirmationSecondsRemaining, 0, 180) * 1000L;
         _art.Texture = GameContentManager.Current.GetTexture(TextureType.Gui, state.Presentation.BackgroundImage);
@@ -112,6 +116,8 @@ internal sealed class MatchmakingWindow : Window
             label.SetBounds(46, y + 5, _members.Width - 72, rowHeight - 8); label.SetToolTipText(label.Text); y += rowHeight;
         }
         _members.SetInnerSize(_members.Width - 20, Math.Max(y, _members.Height - 4));
+        _members.UpdateScrollBars();
+        _members.VerticalScrollBar.ScrollAmount = scroll;
         _message.Text = T(state.Message);
         _message.TextColorOverride = state.Error ? new Color(255, 255, 164, 140) : Cream;
         _status.Text = T(state.Status switch {
