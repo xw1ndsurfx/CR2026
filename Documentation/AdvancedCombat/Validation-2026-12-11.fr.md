@@ -1,6 +1,6 @@
 # Combat PvE avancé — validation du 11 décembre 2026
 
-Branche locale `codex/advanced-pve-validation`, depuis `main` après la PR 285 (`f87e977e6`). Ce travail n'est pas publié ni fusionné. Le client Intel HD 3000 reste sur sa branche séparée ; les installations du client normal et de l'éditeur ne sont pas remplacées.
+Branche de revue `codex/advanced-pve-validation`, depuis `main` après la PR 285 (`f87e977e6`). Publication demandée par Nicolas après sa validation en jeu ; la fusion dans `main` reste une étape distincte. Le client Intel HD 3000 reste sur sa branche séparée ; les installations du client normal et de l'éditeur ne sont pas remplacées.
 
 ## Correctifs
 
