@@ -39,3 +39,7 @@ Les installations normale et Intel HD 3000, la branche Intel et le serveur de pr
 ## Reproduire
 
 Voir `Utilities/FishingUiTests/README.md` pour les captures et l'option `FISHING_TEST_DB`. `scripts/Verify-Fishing.ps1` regroupe les contrôles dédiés. Les logs et captures de cette exécution sont conservés dans `validation-local/` ; les données restaurées et leurs relevés restent hors dépôt, dans le dossier privé `2026-11-25/fishing-validation`.
+
+## Suivi avant fusion — 11 décembre 2026
+
+Le premier contrôle GitHub a réussi les règles, la persistance, les tests client et les fenêtres, puis échoué au contrôle des médias : le script supposait un sous-dossier `win-x64` pour le client Debug, dont la compilation est portable. Le script récupère désormais `TargetDir` auprès de MSBuild pour chaque projet et configuration, et conserve la vérification de présence et d'empreinte des fichiers. Aucun réglage de compilation du client normal ou Intel n'est modifié.

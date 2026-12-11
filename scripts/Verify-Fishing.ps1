@@ -23,7 +23,19 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Fishing editor checks failed.' }
     & dotnet run --no-build --project Utilities/InterfaceEditorTests/Intersect.InterfaceEditorTests.csproj -c $Configuration -p:RuntimeIdentifiers=win-x64 -p:RunAnalyzers=false "-p:NetworkHandshakePublicKey=$fishingPublic" -- --hub-only
     if ($LASTEXITCODE -ne 0) { throw 'Fishing Hub entry and editor navigation checks failed.' }
-    & python scripts/fishing/verify_assets.py --output "Intersect.Client/bin/$Configuration/net8.0/win-x64" --output "Intersect.Editor/bin/$Configuration/net8.0-windows/win-x64"
+    # Debug client builds are portable; Release and the editor can include a runtime folder.
+    # Ask MSBuild for the actual directories instead of assuming the same layout for both.
+    $fishingAssetArguments = @('scripts/fishing/verify_assets.py')
+    foreach ($fishingProject in @('Intersect.Client/Intersect.Client.csproj','Intersect.Editor/Intersect.Editor.csproj')) {
+        $fishingOutput = & dotnet msbuild $fishingProject -nologo "-p:Configuration=$Configuration" -getProperty:TargetDir
+        if ($LASTEXITCODE -ne 0) { throw "Could not resolve build output: $fishingProject" }
+        $fishingOutput = ($fishingOutput -join [Environment]::NewLine).Trim()
+        if (-not (Test-Path -LiteralPath $fishingOutput -PathType Container)) {
+            throw "Build output directory does not exist: $fishingOutput"
+        }
+        $fishingAssetArguments += @('--output', $fishingOutput)
+    }
+    & python @fishingAssetArguments
     if ($LASTEXITCODE -ne 0) { throw 'Fishing asset integrity checks failed.' }
 }
 finally { Pop-Location }
