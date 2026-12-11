@@ -2180,7 +2180,8 @@ public abstract partial class Entity : IEntity
         // Retaliatory hits retain the existing counter bonus but must not also
         // build a normal three-hit combo.
         var wasAdvancedCounter = Options.Instance.Combat.EnableAdvancedCombat &&
-            baseDamage > 0 && isAutoAttack && this is Player counterCandidate &&
+            baseDamage > 0 && !invulnerable && isAutoAttack &&
+            this is Player { IsAdvancedDirectMeleeAttack: true } counterCandidate &&
             enemy is Npc counterTarget && counterCandidate.ConsumeAdvancedCounter(counterTarget.Id);
         if (wasAdvancedCounter)
         {

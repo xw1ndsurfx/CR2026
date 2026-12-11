@@ -1,5 +1,7 @@
 # Corps Royaux — Advanced PvE combat
 
+Current validation: [11 December 2026 local integration checks and remaining live QA](AdvancedCombat/Validation-2026-12-11.fr.md). The iteration sections below describe the feature's historical development; their stacked-PR instructions are historical. Combat remains opt-in on the server. The HUD now anchors above the action bars, hides with modal/minigame views and uses the player's configured tutorial keys. All eight combat sounds are included in client/editor build and delivery manifests.
+
 ## First iteration: dodge, parry and riposte
 
 Deploy the client and server together; set `Combat.EnableAdvancedCombat = true` in the server configuration and restart the server. The option remains disabled by default. Existing **E attack**, **Q/right-click shield block** continue working. **Left Shift dodge** and **R counterattack** are remappable in Controls.
@@ -52,7 +54,7 @@ The server owns all endurance values, spent on **successful** actions:
 | Counterattack (R) | 10 | bronze flash, impact sound |
 | Not enough endurance | none | warning and muted tone |
 
-A default bar holds 100 points, regenerates 18 per second after a 1.4-second delay from the latest spend. Failed moves and blocked directions do **not** spend resources. The server sends a validated state packet (`AdvancedCombatStatePacket`) after actions and during regeneration; the client never predicts or alters endurance. The bar appears under normal gameplay, hides in modal gameplay views, and uses the game's existing draggable HUD system.
+A default bar holds 100 points, regenerates 18 per second after a 1.4-second delay from the latest spend. Failed moves and blocked directions do **not** spend resources. The server sends a validated state packet (`AdvancedCombatStatePacket`) after actions and during regeneration; the client never predicts or alters endurance. The bar appears above the action bars under normal gameplay and hides in modal gameplay views; it is not draggable.
 
 All options are server-side: `AdvancedStaminaMaximum`, `AdvancedStaminaRegenPerSecond`, `AdvancedStaminaRegenDelayMs`, `AdvancedDodgeStaminaCost`, `AdvancedPerfectParryStaminaCost`, `AdvancedCounterStaminaCost`. The system is still disabled by default through `Combat.EnableAdvancedCombat`.
 

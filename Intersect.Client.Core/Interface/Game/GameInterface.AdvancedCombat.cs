@@ -61,9 +61,11 @@ public partial class GameInterface
         if (_advancedCombatHud is null)
             return;
 
-        _advancedCombatHud.IsHidden = !_advancedCombatEnabled ||
-            Globals.Me is null || SuppressStatusHuds;
+        _advancedCombatHud.IsHidden = !_advancedCombatEnabled || !CanShowWeaponSkills;
         if (!_advancedCombatHud.IsHidden)
-            _advancedCombatHud.Update(this);
+        {
+            var bar = _weaponSkills?.IsVisibleInTree == true ? (Intersect.Client.Framework.Gwen.Control.Base)_weaponSkills : Hotbar;
+            _advancedCombatHud.Update(new Intersect.Client.Framework.GenericClasses.Rectangle(bar.X, bar.Y, bar.Width, bar.Height));
+        }
     }
 }

@@ -23,6 +23,31 @@ public partial class Player
     private long _advancedParryUntil;
     private long _advancedCounterUntil;
     private Guid _advancedCounterTarget;
+    private Guid _advancedActionMap;
+    private Guid _advancedActionInstance;
+
+    private bool CanUseAdvancedCombat => Options.Instance.Combat.EnableAdvancedCombat &&
+        InGame && !IsDead && !HasPendingDeath && !IsDisposed &&
+        NavalShipId == Guid.Empty && !IsActivityCombatProtected && !IsArcheryActive;
+
+    private bool IsAdvancedActionLocation =>
+        _advancedActionMap == MapId && _advancedActionInstance == MapInstanceId;
+
+    private void RememberAdvancedActionLocation()
+    {
+        if (!IsAdvancedActionLocation)
+            ClearAdvancedActionWindows();
+        _advancedActionMap = MapId;
+        _advancedActionInstance = MapInstanceId;
+    }
+
+    private void ClearAdvancedActionWindows()
+    {
+        _advancedDodgeProtectionUntil = 0;
+        _advancedParryUntil = 0;
+        _advancedCounterUntil = 0;
+        _advancedCounterTarget = Guid.Empty;
+    }
 
     private bool _advancedStateSent;
     private bool _advancedWasEnabled;
@@ -81,6 +106,8 @@ public partial class Player
 
     private void UpdateAdvancedCombatStamina(long now)
     {
+        if (!CanUseAdvancedCombat || !IsAdvancedActionLocation)
+            ClearAdvancedActionWindows();
         var enabled = Options.Instance.Combat.EnableAdvancedCombat;
         if (!enabled)
         {
@@ -166,18 +193,20 @@ public partial class Player
 
     public void RegisterAdvancedParry()
     {
-        if (!Options.Instance.Combat.EnableAdvancedCombat || !IsBlocking)
+        if (!CanUseAdvancedCombat || !IsBlocking)
             return;
+        RememberAdvancedActionLocation();
         _advancedParryUntil = Timing.Global.Milliseconds +
             Math.Clamp(Options.Instance.Combat.AdvancedParryWindowMs, 50, 500);
     }
 
     public bool IsAdvancedDodging(long now) =>
-        Options.Instance.Combat.EnableAdvancedCombat && now < _advancedDodgeProtectionUntil;
+        CanUseAdvancedCombat && IsAdvancedActionLocation && now < _advancedDodgeProtectionUntil;
 
     public bool TryAdvancedPerfectParry(Npc attacker, long now)
     {
-        if (!Options.Instance.Combat.EnableAdvancedCombat ||
+        if (!CanUseAdvancedCombat || !IsAdvancedActionLocation || attacker == null ||
+            attacker.MapId != MapId || attacker.MapInstanceId != MapInstanceId ||
             !IsBlocking || now > _advancedParryUntil || _advancedParryUntil == 0 ||
             !TryGetEquippedItem(Options.Instance.Equipment.ShieldSlot, out _))
             return false;
@@ -196,7 +225,7 @@ public partial class Player
     public bool ConsumeAdvancedCounter(Guid npcId)
     {
         var now = Timing.Global.Milliseconds;
-        if (!Options.Instance.Combat.EnableAdvancedCombat ||
+        if (!CanUseAdvancedCombat || !IsAdvancedActionLocation ||
             npcId == Guid.Empty || _advancedCounterTarget != npcId ||
             now >= _advancedCounterUntil || 
             !TrySpendAdvancedStamina(Options.Instance.Combat.AdvancedCounterStaminaCost, now))
@@ -212,9 +241,9 @@ public partial class Player
     public void TryAdvancedDodge(Direction direction)
     {
         var now = Timing.Global.Milliseconds;
-        if (!Options.Instance.Combat.EnableAdvancedCombat || !InGame || IsDead || HasPendingDeath ||
+        if (!CanUseAdvancedCombat ||
             IsAttacking || IsCasting || IsBlocking || MoveRoute != null ||
-            direction <= Direction.None || now < _advancedNextDodgeAt ||
+            direction < Direction.Up || direction > Direction.DownLeft || now < _advancedNextDodgeAt ||
             now < MoveTimer ||
             CachedStatuses.Any(s => s.Type is SpellEffect.Stun or SpellEffect.Sleep or SpellEffect.Snare))
             return;
@@ -237,6 +266,7 @@ public partial class Player
         if (!TrySpendAdvancedStamina(cost, now))
             return;
 
+        RememberAdvancedActionLocation();
         _advancedDodgeProtectionUntil = now +
             Math.Clamp(Options.Instance.Combat.AdvancedDodgeInvulnerabilityMs, 0, 300);
         _advancedNextDodgeAt = now +
@@ -250,7 +280,7 @@ public partial class Player
     public void TryAdvancedCounter()
     {
         var now = Timing.Global.Milliseconds;
-        if (!Options.Instance.Combat.EnableAdvancedCombat || !InGame || IsDead || HasPendingDeath ||
+        if (!CanUseAdvancedCombat || !IsAdvancedActionLocation ||
             IsAttacking || IsCasting || now >= _advancedCounterUntil ||
             _advancedCounterTarget == Guid.Empty)
             return;

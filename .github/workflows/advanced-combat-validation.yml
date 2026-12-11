@@ -1,0 +1,41 @@
+name: Advanced combat integration
+on:
+  pull_request:
+    paths:
+      - '**/*AdvancedCombat*'
+      - '**/*AdvancedCombat*/**'
+      - 'Intersect.Server.Core/Entities/Entity.cs'
+      - 'Intersect.Client.Core/Localization/Locales/ui.json'
+      - 'Intersect.Client/Intersect.Client.csproj'
+      - 'Intersect.Editor/Intersect.Editor.csproj'
+      - 'resources/sounds/advanced-combat/**'
+      - 'scripts/advanced-combat/**'
+      - 'scripts/Verify-AdvancedCombat.ps1'
+      - '.github/bundles/**'
+      - '.github/workflows/advanced-combat-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate native combat, tutorial, interface and delivered sounds
+        shell: pwsh
+        run: ./scripts/Verify-AdvancedCombat.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: advanced-combat-ui
+          path: validation-local/advanced-combat-ui/*.png
+          if-no-files-found: ignore
