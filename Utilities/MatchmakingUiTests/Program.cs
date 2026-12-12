@@ -69,12 +69,21 @@ internal static class Program
             var rows=All(window).OfType<ScrollControl>().Single(c=>c.Name=="MatchmakingMembers");rows.VerticalScrollBar.ScrollAmount=1;Render();Check(rows.VerticalScrollBar.ScrollAmount>.9,"Last participant inaccessible");
             Check(rows.Bottom<All(window).OfType<Label>().Single(l=>l.Name=="MatchmakingMessage").Y,"Rows overlap message");
             var controls=All(window).Count();for(var i=0;i<3;i++)Apply(false);Check(All(window).Count()==controls,"Polling leaks member controls");
+            Check(rows.VerticalScrollBar.ScrollAmount>.9,"Polling jumps away from the participant being reviewed");
             rows.VerticalScrollBar.ScrollAmount=0;renderer.Clear();Render();renderer.Bitmap.Save(Path.Combine(output,$"ready-{lang}-{size.X}x{size.Y}.png"));
             view.Status=MatchmakingStatus.Idle;view.ConfirmationId=Guid.Empty;view.Members=[];choice.CanQueue=false;choice.Reason="Only the party leader can queue the whole group.";Apply();
             Check(Find("Findagroup").IsDisabled,"Party member can queue");
             view.Choices=[];view.Presentation.BackgroundImage="missing.png";view.Presentation.IconsImage="missing.png";Apply();
             Check(Find("Findagroup").IsDisabled,"Empty catalog can queue");
             Check(window.Width<=size.X&&window.Height<=size.Y,"Window outside viewport");
+            choice.Activity=MatchmakingActivity.Dungeon;choice.Name="Crypte des deux couronnes";
+            choice.Description="Explorez le donjon ensemble et terrassez son gardien.";
+            choice.TargetPlayers=2;choice.MinimumShips=choice.MaximumShips=0;choice.CanQueue=true;
+            view.Presentation=new();view.Choices=[choice];view.Status=MatchmakingStatus.Confirming;
+            view.ConfirmationId=Guid.NewGuid();view.EntryId=choice.Id;view.PortName="";
+            view.Members=[new(){Id=Guid.NewGuid(),Name="Nicolas",Ready=true},new(){Id=Guid.NewGuid(),Name="Compagnon"}];
+            Apply();Check(rows.VerticalScrollBar.ScrollAmount==0,"A new group must start at its first member");
+            renderer.Clear();Render();renderer.Bitmap.Save(Path.Combine(output,$"dungeon-ready-{lang}-{size.X}x{size.Y}.png"));
             Console.WriteLine($"PASS matchmaking UI {lang} {size}: queue, cancel, individual consent, token, scroll, bounds, fallback, refresh");
         }
     }

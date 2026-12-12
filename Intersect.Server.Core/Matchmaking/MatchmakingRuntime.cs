@@ -51,9 +51,21 @@ internal static class MatchmakingRuntime
 
     internal static void RequestAction(Player player, MatchmakingRequestPacket packet)
     {
-        if (!Enum.IsDefined(packet.Action) || Pending.Count >= 1024) return;
-        Pending.TryAdd(player.Id, new(player, packet.Action, packet.EntryId, packet.ConfirmationId));
+        if (!Enum.IsDefined(packet.Action) || !Online(player) || Pending.Count >= 1024 && !Pending.ContainsKey(player.Id)) return;
+        var request = new Request(player, packet.Action, packet.EntryId, packet.ConfirmationId);
+        // Polling must never erase a decision. A cancellation wins until it is processed;
+        // changing one's mind afterwards requires a fresh search/ready check.
+        Pending.AddOrUpdate(player.Id, request, (_, previous) =>
+            !ReferenceEquals(previous.Player, player) || Priority(request.Action) >= Priority(previous.Action) ? request : previous);
     }
+
+    private static int Priority(MatchmakingAction action) => action switch
+    {
+        MatchmakingAction.Cancel or MatchmakingAction.Decline => 3,
+        MatchmakingAction.Ready or MatchmakingAction.Enqueue => 2,
+        MatchmakingAction.Open => 1,
+        _ => 0,
+    };
 
     private static bool Online(Player p) => p.InGame && ReferenceEquals(Player.FindOnline(p.Id), p);
     private static Player[]? Roster(Player p)
@@ -150,12 +162,18 @@ internal static class MatchmakingRuntime
 
     internal static void Update(long now)
     {
-        foreach (var id in Pending.Keys.Take(64))
+        var processed = 0;
+        foreach (var pair in Pending)
         {
-            if (!Pending.TryRemove(id, out var request) || !Online(request.Player)) continue;
-            if (LastRequest.TryGetValue(id, out var last) && now - last < 200) continue;
-            LastRequest[id] = now;
+            var request = pair.Value;
+            // Retain requests during the cooldown instead of silently dropping the click.
+            // Leaving cannot wait behind the launch tick of an already-ready group.
+            var leaving = Priority(request.Action) == 3;
+            if (Online(request.Player) && !leaving && LastRequest.TryGetValue(pair.Key, out var last) && now - last < 200) continue;
+            if (!((ICollection<KeyValuePair<Guid, Request>>)Pending).Remove(pair) || !Online(request.Player)) continue;
+            LastRequest[pair.Key] = now;
             Process(request, now);
+            if (++processed >= 64) break;
         }
         if (now < _nextTick) return;
         _nextTick = now + 1000;
@@ -172,7 +190,9 @@ internal static class MatchmakingRuntime
                 Queue.Timeout(proposal);
                 foreach (var member in affected) Send(member.Id, message: "The ready check expired. Ready groups return to the search.");
             }
-            else if (proposal.Members.All(m => proposal.Ready.Contains(m.Id))) Launch(proposal, now, activities[proposal.Rule.EntryId]);
+            else if (proposal.Members.All(m => proposal.Ready.Contains(m.Id)) &&
+                     !proposal.Members.Any(m => Pending.TryGetValue(m.Id, out var request) && Priority(request.Action) == 3))
+                Launch(proposal, now, activities[proposal.Rule.EntryId]);
         }
         foreach (var activity in activities.Values)
         {
