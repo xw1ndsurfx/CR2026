@@ -116,6 +116,7 @@ Ces éléments sont des **domaines de travail**, pas une affirmation que chaque 
 | **P2** | Naval, joutes, cinématiques, concours d'archerie, montures, maisons | Périmètre publié défini par la validation en conditions réelles, sans annoncer un prototype comme terminé |
 | **P2 — en validation** | Expéditions navales coopératives : équipage unique et flotte | Correctifs des clics rapides, reconnexions et récompenses ; emblème et sept sons ajoutés. 894 tests serveur et contrôles UI/éditeur réussis, deux parcours isolés préparés. Recette connectée à deux comptes encore requise. [Validation du 11 décembre](Documentation/Playtests/Naval-Expeditions-2026-12-11.fr.md) |
 | **P2** | Équilibrage, économie, artisanat, compagnons et systèmes sociaux | Économie/XP cohérentes, abus et exploitations prioritaires corrigés |
+| **P2 — en validation** | Quartier général de guilde : membres et visiteurs invités | Correctifs des clics rapides, anciennes sessions et confirmations de dépense. GFX/audio et interfaces EN/FR/ES contrôlés ; deux salles privées préparées. Recette connectée membre/visiteur encore requise. [Validation du 11 décembre](Documentation/Playtests/Guild-Headquarters-2026-12-11.fr.md) |
 
 Documents techniques existants :
 

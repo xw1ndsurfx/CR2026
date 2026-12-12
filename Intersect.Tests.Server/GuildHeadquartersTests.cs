@@ -20,7 +20,7 @@ using Intersect.Framework.Core.GameObjects.Maps;
 namespace Intersect.Tests.Server;
 
 [TestFixture, NonParallelizable]
-public sealed class GuildHeadquartersTests
+public sealed partial class GuildHeadquartersTests
 {
     private Options? _before;
     [SetUp] public void Setup()

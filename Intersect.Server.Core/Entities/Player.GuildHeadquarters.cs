@@ -6,7 +6,7 @@ public partial class Player
 {
     [JsonIgnore, Column("GuildHeadquartersVisit")]
     public string? GuildHeadquartersVisitJson { get; set; }
-    [JsonIgnore, NotMapped] internal long HeadquartersNextRequest { get; set; }
+    [JsonIgnore, NotMapped] internal Dictionary<HeadquartersAction, long> HeadquartersNextRequests { get; } = new();
     [JsonIgnore, NotMapped] internal long HeadquartersNextUpdate { get; set; }
     [JsonIgnore, NotMapped] internal HeadquartersVisit? HeadquartersVisit
     {
