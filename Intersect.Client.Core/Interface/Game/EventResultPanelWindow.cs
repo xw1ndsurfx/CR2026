@@ -49,6 +49,7 @@ internal abstract class EventResultPanelWindow : Window
     protected void Present(string heading, string body, string reward, bool success)
     {
         _headingText = heading; _bodyText = body; _rewardText = reward;
+        InterfaceWindowSounds = new(success ? UiCue.Reward : UiCue.Notice);
         _heading.TextColorOverride = success ? new Color(245, 214, 110) : new Color(235, 105, 90);
         _reward.TextColorOverride = new Color(150, 225, 155);
         SetSize(Math.Max(300, Math.Min(620, (Parent?.Width ?? 644) - 24)), Math.Max(300, Math.Min(570, (Parent?.Height ?? 594) - 24)));

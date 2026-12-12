@@ -16,9 +16,12 @@ internal static partial class InvasionRuntime
         var maps = new HashSet<Guid>();
         foreach (var session in SessionsById.Values.Where(session => !session.Completed))
         {
+            var combatMaps = session.ActiveNpcs.Values.Where(npc => !npc.IsDead && !npc.IsDisposed)
+                .Select(npc => npc.MapId).ToHashSet();
+            Volatile.Write(ref session.CombatMapIds, combatMaps);
             foreach (var objective in session.Objectives) maps.Add(objective.MapId);
             foreach (var spawn in session.Definition.Waves.SelectMany(wave => wave.Spawns)) maps.Add(spawn.SpawnMapId);
-            foreach (var npc in session.ActiveNpcs.Values.Where(npc => !npc.IsDead && !npc.IsDisposed)) maps.Add(npc.MapId);
+            maps.UnionWith(combatMaps);
         }
         // Keep neighboring overworld maps ready as invaders cross map borders.
         foreach (var mapId in maps.ToArray())

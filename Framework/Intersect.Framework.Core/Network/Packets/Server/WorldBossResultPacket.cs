@@ -17,4 +17,5 @@ public partial class WorldBossResultPacket : IntersectPacket
     [Key(8)] public int RewardPercentOfBase { get; set; }
     [Key(9)] public long ExperienceAwarded { get; set; }
     [Key(10)] public WorldBossRankEntry[] TopDamagers { get; set; } = [];
+    [Key(11)] public Guid NpcId { get; set; }
 }

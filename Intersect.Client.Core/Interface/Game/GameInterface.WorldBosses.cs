@@ -17,7 +17,8 @@ public partial class GameInterface
             _finishedWorldBossNpcs[packet.NpcId] = Environment.TickCount64 + 600_000;
         if (packet.Active)
             _worldBossStatuses[packet.BossId] = packet;
-        else
+        else if (!_worldBossStatuses.TryGetValue(packet.BossId, out var current) ||
+                 packet.NpcId == Guid.Empty || current.NpcId == packet.NpcId)
             _worldBossStatuses.Remove(packet.BossId);
 
         _worldBossStatusWindow ??= new WorldBossStatusWindow(GameCanvas);
@@ -67,9 +68,15 @@ public partial class GameInterface
 
     public void ShowWorldBossResult(WorldBossResultPacket packet)
     {
-        if (_worldBossStatuses.TryGetValue(packet.BossId, out var status) && status.NpcId != Guid.Empty)
-            _finishedWorldBossNpcs[status.NpcId] = Environment.TickCount64 + 600_000;
-        _worldBossStatuses.Remove(packet.BossId);
+        var npcId = packet.NpcId;
+        if (_worldBossStatuses.TryGetValue(packet.BossId, out var status) &&
+            (npcId == Guid.Empty || status.NpcId == npcId))
+        {
+            npcId = status.NpcId;
+            _worldBossStatuses.Remove(packet.BossId);
+        }
+        if (npcId != Guid.Empty)
+            _finishedWorldBossNpcs[npcId] = Environment.TickCount64 + 600_000;
         RefreshWorldBossUi();
         _worldBossResultWindow ??= new WorldBossResultWindow(GameCanvas);
         _worldBossResultWindow.Apply(packet);

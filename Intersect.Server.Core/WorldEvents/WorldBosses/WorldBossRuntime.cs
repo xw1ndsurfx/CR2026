@@ -53,32 +53,25 @@ internal static class WorldBossRuntime
         {
             foreach (var (id, session) in Active.ToArray())
             {
-                if (Volatile.Read(ref session.Defeated) != 0 || session.Npc.IsDead || session.Npc.IsDisposed)
+                if (Volatile.Read(ref session.Defeated) != 0 || session.Npc.IsDead || session.Npc.IsDisposed || nowMs >= session.ExpiresAtMs)
                 {
-                    Active.Remove(id);
-                    ActiveByNpcId.TryRemove(session.Npc.Id, out _);
-                    Finish(session, victory: true);
-                    Announce(
-                        session.Definition,
-                        session.Definition.DefeatedMessage,
-                        "DEFEATED"
-                    );
-                }
-                else if (nowMs >= session.ExpiresAtMs)
-                {
+                    bool victory;
                     lock (session.Npc.EntityLock)
                     {
-                        if (!session.Npc.IsDead && !session.Npc.IsDisposed)
+                        // Death may have won the NPC lock after the expiry check.
+                        // Remove tracking before cleanup so a despawn cannot become a victory.
+                        victory = Volatile.Read(ref session.Defeated) > 0;
+                        Active.Remove(id);
+                        ActiveByNpcId.TryRemove(session.Npc.Id, out _);
+                        if (!victory && !session.Npc.IsDead && !session.Npc.IsDisposed)
                             session.Npc.Die(generateLoot: false);
                     }
 
-                    Active.Remove(id);
-                    ActiveByNpcId.TryRemove(session.Npc.Id, out _);
-                    Finish(session, victory: false);
+                    Finish(session, victory);
                     Announce(
                         session.Definition,
-                        session.Definition.ExpiredMessage,
-                        "DESPAWNED"
+                        victory ? session.Definition.DefeatedMessage : session.Definition.ExpiredMessage,
+                        victory ? "DEFEATED" : "DESPAWNED"
                     );
                 }
             }
@@ -195,7 +188,8 @@ internal static class WorldBossRuntime
 
     internal static void RegisterContribution(Npc npc, Entity attacker, long damage)
     {
-        if (damage <= 0 || !ActiveByNpcId.TryGetValue(npc.Id, out var session))
+        if (damage <= 0 || !ActiveByNpcId.TryGetValue(npc.Id, out var session) ||
+            Volatile.Read(ref session.Defeated) != 0 || npc.IsDead || npc.IsDisposed)
             return;
         var player = attacker switch
         {
@@ -212,10 +206,10 @@ internal static class WorldBossRuntime
 
     // Called under the NPC lock. Never take Gate here: scheduler expiry takes
     // Gate before the NPC lock. Persist the terminal event and close the HUD now.
-    internal static void OnNpcDied(Npc npc)
+    internal static void OnNpcDied(Npc npc, bool defeated = true)
     {
         if (!ActiveByNpcId.TryGetValue(npc.Id, out var session) ||
-            Interlocked.Exchange(ref session.Defeated, 1) != 0)
+            Interlocked.CompareExchange(ref session.Defeated, defeated ? 1 : -1, 0) != 0)
             return;
         foreach (var player in Player.OnlinePlayersSnapshot())
             if (player != null && !player.IsDisposed)
@@ -327,10 +321,10 @@ internal static class WorldBossRuntime
                         (rewardPercent + rankBonus) / 100m))
                 : 0L;
             if (exp > 0)
-                player.GiveExperience(exp);
+                exp = player.GiveExperienceAward(exp);
             player.SendPacket(new WorldBossResultPacket
             {
-                BossId = session.Definition.Id, Name = session.Definition.Name,
+                BossId = session.Definition.Id, NpcId = session.Npc.Id, Name = session.Definition.Name,
                 Victory = victory, ContributionDamage = damage,
                 ContributionPercent = total > 0 ? (int)Math.Clamp(
                     Math.Round(damage * 100m / total), 0m, 100m) : 0,

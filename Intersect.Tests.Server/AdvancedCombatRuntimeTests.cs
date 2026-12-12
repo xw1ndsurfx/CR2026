@@ -146,9 +146,20 @@ public sealed class AdvancedCombatRuntimeTests
     public void RangedAutoAttackCannotConsumeTheMeleeCounterWindow()
     {
         using var w = new World(); w.Parry();
+        // This tests attack routing, not wall-clock expiry during a cold attack path.
+        Set(w.Player, "_advancedCounterUntil", long.MaxValue);
         w.Player.Attack(w.Enemy, 10, 0, DamageType.True, Stat.Attack, 0, 0, 1, isAutoAttack:true);
         Assert.That(w.Stamina, Is.EqualTo(85));
         Assert.That(w.Player.ConsumeAdvancedCounter(w.Enemy.Id), Is.True);
+    }
+
+    [Test]
+    public void ExpiredCounterCannotConsumeStaminaOrAttack()
+    {
+        using var w = new World(); w.Parry();
+        Set(w.Player, "_advancedCounterUntil", Timing.Global.Milliseconds - 1);
+        Assert.That(w.Player.ConsumeAdvancedCounter(w.Enemy.Id), Is.False);
+        Assert.That(w.Stamina, Is.EqualTo(85));
     }
 
     [Test]
