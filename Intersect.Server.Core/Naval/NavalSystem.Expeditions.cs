@@ -77,6 +77,8 @@ internal static partial class NavalSystem
     {
         lock (Gate)
         {
+            // A late disconnect from the replaced connection must not mark the new session absent.
+            if (Player.FindOnline(player.Id) is {} online && !ReferenceEquals(online, player)) return;
             if (!_expeditionsLoaded || ExpeditionFor(player.Id) is not {} run ||
                 run.Status is not (NavalExpeditionStatus.Preparing or NavalExpeditionStatus.Active)) return;
             var member = run.Members.Single(m => m.PlayerId == player.Id);
@@ -122,8 +124,10 @@ internal static partial class NavalSystem
         if (!Enum.IsDefined(packet.Action)) return;
         lock (player.EntityLock)
         {
-            if (!player.InGame || player.User == null || now - player.NavalExpeditionRequestTime < 250) return;
-            player.NavalExpeditionRequestTime = now;
+            if (!player.InGame || player.User == null || !ReferenceEquals(Player.FindOnline(player.Id), player)) return;
+            // Throttle repetitions without losing Ready/Start/Leave immediately after Open.
+            if (player.NavalExpeditionRequestTimes.TryGetValue(packet.Action, out var last) && now - last < 250) return;
+            player.NavalExpeditionRequestTimes[packet.Action] = now;
             lock (Gate)
             {
                 _ = IsEnabled();
@@ -154,7 +158,7 @@ internal static partial class NavalSystem
                         if (!ChangeExpedition(run, () => { if (run.Status != NavalExpeditionStatus.Failed) run.Fail("A participant abandoned the expedition."); run.Members.Single(m => m.PlayerId == player.Id).Dismissed = true; })) message = ExpeditionStorageError;
                     }
                     else if (packet.Action == NavalExpeditionAction.Claim && run.Status == NavalExpeditionStatus.Completed)
-                        message = ClaimExpedition(player, run);
+                        message = ClaimExpedition(player, run, () => SaveManagement(player));
                 }
                 SendExpedition(player, true, message);
             }
@@ -300,18 +304,19 @@ internal static partial class NavalSystem
         }
     }
 
-    private static string ClaimExpedition(Player player, NavalExpeditionRun run)
+    internal static string ClaimExpedition(Player player, NavalExpeditionRun run, Func<bool> save)
     {
         var member = run.Members.Single(m => m.PlayerId == player.Id);
         if (member.Claimed) return "This expedition reward was already claimed.";
         var first = player.NavalCareer.LastExpeditionRewardRunId != run.Id;
-        if (!CommitExpeditionReward(player, run.Id, run.Definition, () => SaveManagement(player)))
+        var sailingBefore = player.SailingExperience;
+        if (!CommitExpeditionReward(player, run.Id, run.Definition, save))
             return "The reward was kept. Check inventory space and try again.";
         if (first)
         {
             PacketSender.SendInventory(player);
             if (run.Definition.RewardItemId != Guid.Empty) player.RefreshNavalCargoQuests([run.Definition.RewardItemId]);
-            PublishRewardReceipt(player, new() { Id = run.Id, SailingExperience = run.Definition.SailingExperienceReward }, Intersect.Framework.Core.Timing.Global.Milliseconds);
+            PublishRewardReceipt(player, new() { Id = run.Id, SailingExperience = player.SailingExperience - sailingBefore }, Intersect.Framework.Core.Timing.Global.Milliseconds);
         }
         // Crash between these saves is safe: the player receipt makes the retry idempotent.
         return ChangeExpedition(run, () => member.Claimed = true) ? "Expedition reward received." : ExpeditionStorageError;

@@ -1,4 +1,6 @@
 using Intersect.Client.Framework.Gwen;
+using Intersect.Client.Framework.Content;
+using Intersect.Client.Framework.File_Management;
 using Intersect.Client.Framework.Gwen.Control;
 using Intersect.Client.General;
 using Intersect.Client.Localization;
@@ -19,6 +21,8 @@ internal sealed class NavalExpeditionWindow : Window
     private string _signature = "";
     private bool _confirmLeave;
     private readonly Action<NavalExpeditionRequestPacket> _send;
+    private readonly NavalExpeditionFeedback _feedback = new();
+    internal Action<string> PlaySound { get; set; } = PlayExpeditionSound;
 
     internal NavalExpeditionWindow(Canvas parent, Action<NavalExpeditionRequestPacket>? send = null) : base(parent, T("Naval expeditions"), false, nameof(NavalExpeditionWindow))
     {
@@ -27,9 +31,12 @@ internal sealed class NavalExpeditionWindow : Window
         Alignment = [Alignments.Center]; DeleteOnClose = false; DisableResizing();
         var frame = new MarketplaceWindow.MarketChrome(this, "ExpeditionFrame", MarketplaceWindow.FrameStyle.Window);
         frame.SetBounds(12, 8, Width - 24, Height - 35);
-        _message = Text(this, "ExpeditionMessage", "", 24, 34, Width - 48, 48, 11);
+        var emblem = new ImagePanel(this, "ExpeditionEmblem") { MouseInputEnabled = false };
+        emblem.Texture = GameContentManager.Current.GetTexture(TextureType.Gui, "naval_expeditions_emblem_v1.png");
+        emblem.SetBounds(24, 30, 76, 76);
+        _message = Text(this, "ExpeditionMessage", "", 112, 34, Width - 136, 48, 11);
         _message.WrappingBehavior = WrappingBehavior.Wrapped;
-        _clock = Text(this, "ExpeditionTime", "", 24, 84, Width - 48, 28);
+        _clock = Text(this, "ExpeditionTime", "", 112, 84, Width - 136, 28);
         _list = new ScrollControl(this, "ExpeditionList") { OverflowX = OverflowBehavior.Hidden, OverflowY = OverflowBehavior.Scroll, AutoHideBars = false };
         _list.SetBounds(24, 118, Width - 48, Height - 255);
         Shop.ShopWindow.ConfigureNativeScrollbar(_list);
@@ -53,16 +60,25 @@ internal sealed class NavalExpeditionWindow : Window
     internal static string Content(string source) => ClientLanguages.ContentText(source);
     internal void Apply(NavalExpeditionView view, bool open)
     {
-        if (_state.RunId != view.RunId || _state.Status != view.Status) _confirmLeave = false;
+        var newRun = _state.RunId != view.RunId;
+        var changedStage = newRun || _state.Status != view.Status || _state.StageIndex != view.StageIndex;
+        if (newRun || _state.Status != view.Status) _confirmLeave = false;
+        var cue = _feedback.Apply(view);
+        if (cue != null) PlaySound(cue);
         _state = view;
         if (open) _available = view.Available;
         _clock.Text = view.RunId == Guid.Empty ? T("Choose an expedition for your group.") :
-            T(view.Status.ToString()) + " · " + string.Format(T("Time remaining: {0}:{1}"), view.RemainingSeconds / 60, (view.RemainingSeconds % 60).ToString("00"));
-        if (open || !string.IsNullOrEmpty(view.Message)) _message.Text = T(view.Message);
-        if (string.IsNullOrEmpty(_message.Text)) _message.Text = T("Gather your party at a port. Everyone confirms readiness before the leader departs.");
+            T(view.Status.ToString()) + (view.Status is NavalExpeditionStatus.Preparing or NavalExpeditionStatus.Active
+                ? " · " + string.Format(T("Time remaining: {0}:{1}"), view.RemainingSeconds / 60, (view.RemainingSeconds % 60).ToString("00")) : "");
+        if (open || changedStage || !string.IsNullOrEmpty(view.Message)) _message.Text = T(view.Message);
+        if (string.IsNullOrEmpty(_message.Text)) _message.Text = T(view.RunId == Guid.Empty || view.Status == NavalExpeditionStatus.Preparing
+            ? "Gather your party at a port. Everyone confirms readiness before the leader departs."
+            : view.Status == NavalExpeditionStatus.Completed ? "Claim my reward"
+            : view.Status == NavalExpeditionStatus.Failed ? "Dismiss result"
+            : "Stay together: all registered ships must reach each destination and remain near naval victories. A missing participant pauses progress until they return.");
         // Timers do not rebuild the scrollable roster or steal a pending click.
         var signature = ClientLanguages.Current + JsonConvert.SerializeObject(new { view.RunId, view.Definition, view.Status, view.Members, view.StageIndex, view.Progress, view.Required, view.StageMapName, view.StageTargetName, view.RewardItemName, _available });
-        if (signature != _signature) { _signature = signature; Rebuild(); }
+        if (signature != _signature) { _signature = signature; Rebuild(newRun); }
         RefreshActions();
         if (open) { Show(); BringToFront(); }
     }
@@ -78,9 +94,20 @@ internal sealed class NavalExpeditionWindow : Window
         _leave.Text = T(_state.Status == NavalExpeditionStatus.Failed ? "Dismiss result" : _confirmLeave ? "Confirm abandon for everyone" : "Abandon expedition");
     }
 
-    private void Rebuild()
+    private static void PlayExpeditionSound(string file)
     {
-        var scroll = _list.VerticalScrollBar.ScrollAmount;
+        if (Globals.ContentManager == null) return;
+        try
+        {
+            var sound = InterfaceAudio.PlayConfigured(file, false);
+            if (sound is { Loaded: true }) sound.Volume = 55;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException) { }
+    }
+
+    private void Rebuild(bool resetScroll)
+    {
+        var scroll = resetScroll ? 0 : _list.VerticalScrollBar.ScrollAmount;
         _list.DeleteAllChildren(); var y = 4; var width = _list.Width - 30;
         void Line(string id, string text, int height = 30, int size = 12)
         {
