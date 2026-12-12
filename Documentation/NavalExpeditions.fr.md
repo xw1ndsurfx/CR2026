@@ -46,6 +46,8 @@ Client, éditeur et serveur doivent provenir de la même version : deux nouveaux
 
 ## Validation
 
+La [validation du 11 décembre 2026](Playtests/Naval-Expeditions-2026-12-11.fr.md) corrige les clics rapides, les anciennes sessions et le reçu d'EXP plafonnée ; elle ajoute l'emblème et sept sons. Les contrôles automatiques et les démarrages de la copie isolée sont réussis. La recette connectée à deux comptes reste à terminer ; les résultats historiques ci-dessous sont conservés.
+
 Validation locale du 21 novembre 2026 : **338 tests navals serveur réussis**, **9 scénarios d’interface réussis** et contrôles de l’éditeur réussis dans les trois langues. Le client normal et l’éditeur compilent en Release. Les avertissements existants du dépôt restent présents.
 
 Les tests serveur couvrent les formats d’équipage/flotte, le consentement, les droits du chef, le regroupement de tous les navires, les absences, les échecs, les véritables victoires de patrouille et de monstre, les reprises du journal, les doublons réseau et les récompenses. La déconnexion simultanée de tout le groupe est enregistrée; revenir après le délai ne peut pas effacer l’échec. Les tests d’interface utilisent les véritables contrôles avec des mesures de police simulées en EN/FR/ES à 640×480, 1280×720 et 1920×1080, y compris la disparition du suivi pendant un dialogue modal. Les contrôles de l’éditeur vérifient les sélecteurs, le changement de carte/cible, l’ordre des étapes et l’enregistrement.

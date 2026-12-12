@@ -328,6 +328,69 @@ public sealed partial class NavalTests
         Assert.That(copy.Open, Is.True); Assert.That(JsonConvert.DeserializeObject<NavalExpeditionView>(copy.Json)!.Definition!.Name, Is.EqualTo("Ocean trial"));
     }
 
+    [TestCase(false)] [TestCase(true)]
+    public void ExpeditionOpenAndReadyDoNotSwallowTheNextDistinctAction(bool fleet)
+    {
+        using var expedition = new ExpeditionWorld(fleet);
+        var run = expedition.Propose();
+        expedition.Request(0, NavalExpeditionAction.Open, Guid.Empty);
+        expedition.Request(0, NavalExpeditionAction.Ready, run.Id, 1);
+        Assert.That(run.Members[0].Ready, Is.True, "Opening must not swallow a fast ready click.");
+        expedition.Request(0, NavalExpeditionAction.Ready, run.Id, 1);
+        Assert.That(run.Members[0].Ready, Is.True, "Repeated ready packets remain throttled.");
+        expedition.Request(1, NavalExpeditionAction.Ready, run.Id, 1);
+        expedition.Request(0, NavalExpeditionAction.Start, run.Id, 1);
+        Assert.That(run.Status, Is.EqualTo(NavalExpeditionStatus.Active));
+        expedition.Request(0, NavalExpeditionAction.Open, Guid.Empty);
+        expedition.Request(0, NavalExpeditionAction.Leave, run.Id, 1);
+        Assert.That(run.Status, Is.EqualTo(NavalExpeditionStatus.Failed));
+    }
+
+    [Test]
+    public void ExpeditionIgnoresRequestsFromAReplacedSession()
+    {
+        using var expedition = new ExpeditionWorld(false);
+        var run = expedition.Propose();
+        var original = expedition.Players[0];
+        var replacement = new Player { Id = original.Id, InGame = true };
+        GC.SuppressFinalize(replacement);
+        expedition.ReplaceOnline(replacement);
+        try
+        {
+            expedition.Request(0, NavalExpeditionAction.Leave, run.Id);
+            Assert.That(run.Status, Is.EqualTo(NavalExpeditionStatus.Preparing));
+            NavalSystem.DisconnectExpedition(original);
+            Assert.That(run.Members[0].MissingSince, Is.Zero, "A stale disconnect cannot start the replacement session's grace period.");
+        }
+        finally { expedition.ReplaceOnline(original); replacement.Dispose(); }
+    }
+
+    [TestCase(0)] [TestCase(7)]
+    public void ExpeditionClaimReportsOnlyGrantedExperienceAndRetriesAfterJournalFailure(int remaining)
+    {
+        using var expedition = new ExpeditionWorld(false);
+        var run = expedition.Start(); expedition.Tick();
+        Assert.That(run.Status, Is.EqualTo(NavalExpeditionStatus.Completed));
+        var player = expedition.Players[0];
+        var settings = (NavalConfiguration)expedition.GetStatic("_settings")!;
+        player.SailingExperience = settings.Sailing.Cap - remaining;
+        var before = player.NavalFleetJson;
+        NavalSystem.ClaimExpedition(player, run, () => false);
+        Assert.That(player.NavalFleetJson, Is.EqualTo(before));
+        Assert.That(player.NavalRewardNotices, Is.Null.Or.Empty);
+        expedition.SetStatic("ExpeditionStore", new NavalExpeditionStore(expedition.Files.Directory));
+        var saves = 0;
+        NavalSystem.ClaimExpedition(player, run, () => { saves++; return true; });
+        Assert.That(player.SailingExperience, Is.EqualTo(settings.Sailing.Cap));
+        Assert.That(player.NavalRewardNotices!.Single().Receipt.SailingExperience, Is.EqualTo(remaining));
+        Assert.That(expedition.Runs[run.Id].Members[0].Claimed, Is.False);
+        expedition.SetStatic("ExpeditionStore", expedition.Store);
+        NavalSystem.ClaimExpedition(player, expedition.Runs[run.Id], () => { saves++; return true; });
+        Assert.That(saves, Is.EqualTo(1), "A journal retry cannot grant or save a second reward.");
+        Assert.That(player.NavalRewardNotices, Has.Count.EqualTo(1));
+        Assert.That(expedition.Store.Load(32, 26)[run.Id].Members[0].Claimed, Is.True);
+    }
+
     private sealed class ExpeditionWorld : IDisposable
     {
         private const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Static;
@@ -362,7 +425,8 @@ public sealed partial class NavalTests
             Definition = ExpeditionDefinition(World.Map.Id); Definition.Mode = fleet ? NavalExpeditionMode.Fleet : NavalExpeditionMode.SingleShip;
             World.Configure(new() { Enabled = true, CannonsEnabled = true, Expeditions = [Definition] });
         }
-        internal void Request(int player, NavalExpeditionAction action, Guid id) => NavalSystem.Expedition(Players[player], new() { Action = action, Id = id }, _time += 1000);
+        internal void ReplaceOnline(Player player) => _online[player.Id] = player;
+        internal void Request(int player, NavalExpeditionAction action, Guid id, long elapsed = 1000) => NavalSystem.Expedition(Players[player], new() { Action = action, Id = id }, _time += elapsed);
         internal NavalExpeditionRun Propose() { Request(0, NavalExpeditionAction.Propose, Definition.Id); Assert.That(Runs.Count, Is.EqualTo(1)); return Runs.Values.Single(); }
         internal NavalExpeditionRun Start() { var run = Propose(); Request(0, NavalExpeditionAction.Ready, run.Id); Request(1, NavalExpeditionAction.Ready, run.Id); Request(0, NavalExpeditionAction.Start, run.Id); Assert.That(run.Status, Is.EqualTo(NavalExpeditionStatus.Active)); return run; }
         internal void Tick() => World.Invoke("UpdateNavalExpeditions", Players[0], _time += 1000);

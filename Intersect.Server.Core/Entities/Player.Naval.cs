@@ -12,7 +12,7 @@ public partial class Player
     [NotMapped, JsonIgnore] public Guid CaptainedShipId { get; internal set; }
     [NotMapped, JsonIgnore] internal long NavalSnapshotTime { get; set; }
     [NotMapped, JsonIgnore] internal long NavalExpeditionNextUpdate { get; set; }
-    [NotMapped, JsonIgnore] internal long NavalExpeditionRequestTime { get; set; }
+    [NotMapped, JsonIgnore] internal Dictionary<Intersect.Framework.Core.Naval.NavalExpeditionAction, long> NavalExpeditionRequestTimes { get; } = [];
     [NotMapped, JsonIgnore] internal bool NavalExpeditionVisibleState { get; set; }
     [NotMapped, JsonIgnore] internal bool NavalWarpInProgress { get; set; }
     [NotMapped, JsonIgnore] internal bool NavalBusy => IsFishingActive || IsBusy() || MoveRoute != null ||
