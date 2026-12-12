@@ -67,7 +67,10 @@ internal sealed class HeadquartersWindow : Window
         Revision = _view.Revision, ConfigurationRevision = _view.ConfigurationRevision, Name = (_guest.Text ?? "").Trim() });
     internal void Apply(HeadquartersView view, bool open)
     {
-        if (_view.Revision != view.Revision || _view.ConfigurationRevision != view.ConfigurationRevision || _view.GuildId != view.GuildId) _confirm = false;
+        var contextChanged = _view.GuildId != view.GuildId || _view.Visitor != view.Visitor || _view.Enabled != view.Enabled || _view.Inside != view.Inside;
+        if (_view.Revision != view.Revision || _view.ConfigurationRevision != view.ConfigurationRevision || contextChanged ||
+            _view.CanManage != view.CanManage || _view.Next?.Id != view.Next?.Id) _confirm = false;
+        if (_view.GuildId != view.GuildId) _body.VerticalScrollBar.ScrollAmount = 0;
         _view = view;
         _art.Texture = string.IsNullOrEmpty(view.Assets.Background) ? null : GameContentManager.Current.GetTexture(TextureType.Gui, view.Assets.Background);
         if (_art.Texture is {} texture)
@@ -75,7 +78,7 @@ internal sealed class HeadquartersWindow : Window
             var sourceHeight = Math.Min(texture.Height, texture.Width * _art.Height / Math.Max(1, _art.Width));
             _art.SetTextureRect(0, (texture.Height - sourceHeight) / 2, texture.Width, sourceHeight);
         }
-        if (open || !string.IsNullOrEmpty(view.Message)) _message.Text = T(view.Message);
+        if (contextChanged || open || !string.IsNullOrEmpty(view.Message)) _message.Text = T(view.Message);
         if (string.IsNullOrEmpty(_message.Text)) _message.Text = T(view.Visitor ? "Guest access: no bank or upgrades. Your host can end the visit." :
             !view.Enabled ? "Headquarters are not available yet." : "Build your guild home together. Deposit upgrade resources in the shared bank.");
         var signature = ClientLanguages.Current + JsonConvert.SerializeObject(new { view.GuildId, view.GuildName, view.TierNumber, view.Current, view.Next, view.Visitor,

@@ -14,7 +14,7 @@ using NUnit.Framework;
 namespace Intersect.Tests.Server.Naval;
 public sealed partial class NavalTests
 {
-    private static Player GunnerPlayer(EnemyTestWorld world,object ship)
+    private static Player GunnerPlayer(EnemyTestWorld world,object ship,long presenceLead=0)
     {
         var player=CargoPlayer();player.Id=Guid.NewGuid();player.InGame=true;player.EntityLock=new();
         var captain=CargoPlayer();captain.Id=world.State(ship).CaptainId;player.Party=[player,captain];
@@ -24,7 +24,7 @@ public sealed partial class NavalTests
         // This fixture must also work as the first test in a fresh process, before the 100 ms request window.
         // Mark the previous request as old enough instead of relying on unrelated tests to warm up Timing.Global.
         player.LastGunneryRequest=Timing.Global.Milliseconds-100;
-        AddCrewPresence(world,ship,player.Id,Timing.Global.Milliseconds);
+        AddCrewPresence(world,ship,player.Id,Timing.Global.Milliseconds+presenceLead);
         return player;
     }
     [Test]
@@ -52,7 +52,9 @@ public sealed partial class NavalTests
     {
         using var world=new EnemyTestWorld();var ship=world.Add(10.5,10.5,false);var animation=Guid.NewGuid();
         var config=new NavalConfiguration {Enabled=true,CannonsEnabled=true};config.Ammunition[0].ImpactAnimationId=animation;world.Configure(config);
-        var player=GunnerPlayer(world,ship);var now=Timing.Global.Milliseconds;
+        // This animation test has no heartbeat loop. Keep the gunner present while a cold/full suite
+        // spends more than the live 1.5-second timeout in snapshot generation or JIT compilation.
+        var player=GunnerPlayer(world,ship,60000);var now=Timing.Global.Milliseconds;
         NavalSystem.Station(player,new(){Action=CannonStationAction.Acquire,ShipId=world.State(ship).Id,Starboard=true},now);
         var state=(GunneryState)world.Invoke("GunnerState",player,now)!;player.LastGunneryRequest=now-100;
         NavalSystem.Station(player,new(){Action=CannonStationAction.Fire,ShipId=world.State(ship).Id,LeaseId=state.LeaseId,Starboard=true,Elevation=-60},now);

@@ -36,7 +36,7 @@ internal static class Program
         foreach(var size in new[]{new Point(640,480),new Point(1280,720),new Point(1920,1080)})
         {
             typeof(ClientLanguages).GetProperty("Current")!.SetValue(null,language);
-            using var renderer=new DrawingRenderer(size.X,size.Y);using var skin=new DrawingSkin(renderer);using var canvas=new Canvas(skin){Size=size};
+            using var renderer=new DrawingRenderer(size.X,size.Y);using var skin=new EquipmentSkin(renderer);using var canvas=new Canvas(skin){Size=size};
             var sent=new List<HeadquartersRequestPacket>();
             var window=(Base)Activator.CreateInstance(type,Hidden,null,[canvas,new Action<HeadquartersRequestPacket>(sent.Add)],null)!;
             void Apply(HeadquartersView view,bool open=true)=>type.GetMethod("Apply",Hidden)!.Invoke(window,
@@ -63,8 +63,20 @@ internal static class Program
             Check(scroll.ScrollAmount>.9,"Cannot reach last details");
             scroll.ScrollAmount=0;canvas.RenderCanvas(TimeSpan.FromMilliseconds(16),TimeSpan.Zero);renderer.Clear();canvas.RenderCanvas(TimeSpan.FromMilliseconds(16),TimeSpan.Zero);
             renderer.Bitmap.Save(Path.Combine(output,$"headquarters-{language}-{size.X}x{size.Y}.png"));
-            state.Visitor=true;state.CanManage=state.CanInvite=state.NearBank=false;Apply(state);
+            Click(Find("UpgradeHeadquarters"));
+            state.CanManage=false;Apply(state,false);state.CanManage=true;Apply(state,false);
+            count=sent.Count;Click(Find("UpgradeHeadquarters"));Check(sent.Count==count,"Permission change retained spending confirmation");
+            state.Visitor=true;state.CanManage=state.CanInvite=state.NearBank=false;Apply(state,false);
+            var message=All(window).OfType<Label>().Single(l=>l.Name=="HeadquartersMessage");
+            Check(message.Text==HeadquartersText.Get("Guest access: no bank or upgrades. Your host can end the visit.",language),"Member help survived guest transition");
             Check(Find("OpenHeadquartersBank").IsDisabled&&Find("UpgradeHeadquarters").IsDisabled&&Find("InviteVisitor").IsDisabled,"Visitors can use member controls");
+            renderer.Clear();canvas.RenderCanvas(TimeSpan.FromMilliseconds(16),TimeSpan.Zero);
+            renderer.Bitmap.Save(Path.Combine(output,$"headquarters-visitor-{language}-{size.X}x{size.Y}.png"));
+            state.Inside=state.Visitor=state.Enabled=false;Apply(state,false);
+            Check(message.Text==HeadquartersText.Get("Headquarters are not available yet.",language),"Disabled headquarters retains guest help");
+            Check(Find("EnterHeadquarters").IsDisabled,"Disabled headquarters can be entered");
+            renderer.Clear();canvas.RenderCanvas(TimeSpan.FromMilliseconds(16),TimeSpan.Zero);
+            renderer.Bitmap.Save(Path.Combine(output,$"headquarters-disabled-{language}-{size.X}x{size.Y}.png"));
             count=sent.Count;Click(Find("CloseHeadquarters"));Check(window.IsHidden&&sent.Count==count,"Closing changes membership or visit");
             foreach(var button in new[]{"EnterHeadquarters","LeaveHeadquarters","OpenHeadquartersBank","UpgradeHeadquarters","InviteVisitor","EndVisits","CloseHeadquarters"}.Select(Find).Where(b=>!b.IsHidden))
                 Check(button.X>=0&&button.Y>=0&&button.Right<=button.Parent!.Width&&button.Bottom<=button.Parent.Height,"Clipped action "+button.Name);

@@ -19,7 +19,7 @@ internal static class HeadquartersRuntime
     internal static readonly HeadquartersStore Store = new(Path.Combine("resources", "guild-headquarters.json"));
     private sealed record Admission(Player Player, Guild Guild, HeadquartersVisit Return, Guid Host, long Until);
     private static readonly ConcurrentDictionary<Guid, Admission> Visits = new();
-    private static readonly ConcurrentDictionary<Guid, byte> Evictions = new();
+    private static readonly ConcurrentDictionary<Guid, Admission> Evictions = new();
     private static readonly HeadquartersInvitations Invitations = new();
     private static readonly object AdmissionGate = new();
     private static HeadquartersConfiguration Config => Store.Configuration;
@@ -73,8 +73,10 @@ internal static class HeadquartersRuntime
         if (!player.InGame || player.Client == null) return;
         lock (player.EntityLock)
         {
-            if (player.HeadquartersNextRequest > Now) return;
-            player.HeadquartersNextRequest = Now + (request.Action == HeadquartersAction.Invite ? 3000 : 300);
+            if (!ReferenceEquals(Player.FindOnline(player.Id), player) || !Enum.IsDefined(request.Action)) return;
+            var now = Now;
+            if (player.HeadquartersNextRequests.TryGetValue(request.Action, out var next) && next > now) return;
+            player.HeadquartersNextRequests[request.Action] = now + (request.Action == HeadquartersAction.Invite ? 3000 : 300);
             try
             {
                 if (request.Action == HeadquartersAction.Leave) { Leave(player); return; }
@@ -131,7 +133,7 @@ internal static class HeadquartersRuntime
                     case HeadquartersAction.EndVisits:
                         if (!Inviter(player, guild) || !Inside(player, guild)) throw new InvalidOperationException("You cannot manage this headquarters.");
                         Invitations.RemoveGuild(guild.Id);
-                        foreach (var visit in Visits.Values.Where(v => v.Guild.Id == guild.Id && v.Host != Guid.Empty)) Evictions[visit.Player.Id] = 1;
+                        foreach (var visit in Visits.Values.Where(v => v.Guild.Id == guild.Id && v.Host != Guid.Empty)) Evictions[visit.Player.Id] = visit;
                         Send(player, true, "Visitor invitations revoked."); return;
                     default: return;
                 }
@@ -155,16 +157,17 @@ internal static class HeadquartersRuntime
         if (map == null || !SafeMap(map) || !Walkable(map, tier.EntryX, tier.EntryY)) throw new InvalidOperationException("The headquarters map is unavailable.");
         var location = new HeadquartersVisit { GuildId = guild.Id, InstanceId = guild.GuildInstanceId, MapId = tier.MapId,
             ReturnMapId = player.MapId, ReturnX = (int)player.X, ReturnY = (int)player.Y };
+        var admission = new Admission(player, guild, location, host, Now + Config.VisitMinutes * 60000L);
         player.HeadquartersVisit = location;
         lock (AdmissionGate)
         {
             if (host != Guid.Empty && Visits.Values.Count(v => v.Guild.Id == guild.Id && v.Host != Guid.Empty) >= 20)
             { player.HeadquartersVisit = null; throw new InvalidOperationException("The headquarters visitor limit has been reached."); }
-            Visits[player.Id] = new(player, guild, location, host, Now + Config.VisitMinutes * 60000L);
+            Visits[player.Id] = admission;
         }
         // Persist the return BEFORE teleporting, so even a crash in Warp cannot strand the player.
         try { if (player.User?.Save(force: true) != UserSaveResult.Completed) throw new IOException("Headquarters visit save failed."); }
-        catch { Visits.TryRemove(player.Id, out _); player.HeadquartersVisit = null; throw; }
+        catch { RemoveVisit(admission); player.HeadquartersVisit = null; throw; }
         player.AdminWarp(tier.MapId, tier.EntryX, tier.EntryY, guild.GuildInstanceId, MapInstanceType.Shared, true);
         if (player.MapId != tier.MapId || player.MapInstanceId != guild.GuildInstanceId)
         { Leave(player); throw new InvalidOperationException("The headquarters map is unavailable."); }
@@ -172,7 +175,9 @@ internal static class HeadquartersRuntime
     }
     internal static void Leave(Player player)
     {
-        Visits.TryRemove(player.Id, out var visit); Evictions.TryRemove(player.Id, out _);
+        if (Player.FindOnline(player.Id) is {} online && !ReferenceEquals(online, player)) return;
+        if (Visits.TryGetValue(player.Id, out var visit) && !ReferenceEquals(visit.Player, player)) return;
+        if (visit != null) RemoveVisit(visit);
         var location = visit?.Return ?? ReadReturn(player);
         player.CloseBank();
         if (location != null)
@@ -220,15 +225,29 @@ internal static class HeadquartersRuntime
         player.HeadquartersVisit = null;
     }
     internal static void Disconnect(Player player)
-    { Visits.TryRemove(player.Id, out _); Evictions.TryRemove(player.Id, out _); Invitations.RemovePlayer(player.Id); }
+    {
+        if (Visits.TryGetValue(player.Id, out var visit))
+        {
+            if (!ReferenceEquals(visit.Player, player)) return;
+            RemoveVisit(visit);
+        }
+        if (Player.FindOnline(player.Id) is {} online && !ReferenceEquals(online, player)) return;
+        Invitations.RemovePlayer(player.Id);
+    }
+    private static void RemoveVisit(Admission visit)
+    {
+        // A delayed callback must not evict a replacement session.
+        ((ICollection<KeyValuePair<Guid, Admission>>)Visits).Remove(new(visit.Player.Id, visit));
+        ((ICollection<KeyValuePair<Guid, Admission>>)Evictions).Remove(new(visit.Player.Id, visit));
+    }
     internal static void Update(Player player)
     {
         if (player.HeadquartersNextUpdate > Now) return;
         player.HeadquartersNextUpdate = Now + 1000;
-        if (!Visits.TryGetValue(player.Id, out var visit)) return;
+        if (!Visits.TryGetValue(player.Id, out var visit) || !ReferenceEquals(visit.Player, player)) return;
         if (player.MapInstanceId != visit.Return.InstanceId || player.MapId != visit.Return.MapId)
-        { Visits.TryRemove(player.Id, out _); player.HeadquartersVisit = null; Send(player, false); return; }
-        if (Evictions.TryRemove(player.Id, out _) || !Authorized(visit) || player.IsDead || Tier(visit.Guild) is not {} tier)
+        { RemoveVisit(visit); player.HeadquartersVisit = null; Send(player, false); return; }
+        if (((ICollection<KeyValuePair<Guid, Admission>>)Evictions).Remove(new(player.Id, visit)) || !Authorized(visit) || player.IsDead || Tier(visit.Guild) is not {} tier)
         { Leave(player); return; }
         if (MapController.Get(tier.MapId) is not {} currentMap || !SafeMap(currentMap)) { Leave(player); return; }
         if (visit.Return.MapId != tier.MapId)
@@ -237,6 +256,7 @@ internal static class HeadquartersRuntime
             player.CloseBank();
             visit.Return.MapId = tier.MapId; player.HeadquartersVisit = visit.Return;
             player.AdminWarp(tier.MapId, tier.EntryX, tier.EntryY, visit.Return.InstanceId, MapInstanceType.Shared, true);
+            if (player.MapId != tier.MapId || player.MapInstanceId != visit.Return.InstanceId) { Leave(player); return; }
         }
         if (player.GuildBank && (Math.Abs(player.X - tier.BankX) > 1 || Math.Abs(player.Y - tier.BankY) > 1)) player.CloseBank();
         Send(player, false);
