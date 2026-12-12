@@ -12,6 +12,7 @@ public partial class GameInterface
         _invasionAlertWindow.Apply(packet);
     }
     private InvasionStatusWindow? _invasionStatusWindow;
+    private readonly Dictionary<Guid, InvasionStatusPacket> _invasionStatuses = [];
     private InvasionResultWindow? _invasionResultWindow;
     private bool _targetBoxMovedForInvasion;
     private int _targetBoxOriginalX;
@@ -21,9 +22,22 @@ public partial class GameInterface
     {
         if (packet.Prelude) return;
         _invasionStatusWindow ??= new InvasionStatusWindow(GameCanvas);
-        _invasionStatusWindow.Apply(packet);
-
         if (packet.Active)
+            _invasionStatuses[packet.InvasionId] = packet;
+        else
+            _invasionStatuses.Remove(packet.InvasionId);
+
+        // Ending one invasion must not hide another one that is still running.
+        // Prefer the local defense, then keep a stable order across status updates.
+        var current = _invasionStatuses.Values
+            .OrderByDescending(state => Globals.Me != null &&
+                state.Targets?.Any(target => target.MapId == Globals.Me.MapId) == true)
+            .ThenBy(state => state.StartedAtUnixMilliseconds)
+            .ThenBy(state => state.InvasionId)
+            .FirstOrDefault();
+        _invasionStatusWindow.Apply(current ?? packet);
+
+        if (current != null)
             RepositionTargetBoxBelowInvasion();
         else
             RestoreTargetBoxPosition();
@@ -32,6 +46,7 @@ public partial class GameInterface
     public bool TryShowInvasionAnnouncement(string announcementText, long displayTime)
     {
         if (string.IsNullOrWhiteSpace(announcementText) ||
+            _invasionStatuses.Count > 0 ||
             !announcementText.TrimStart().StartsWith("INVASION IN ", StringComparison.OrdinalIgnoreCase))
             return false;
 

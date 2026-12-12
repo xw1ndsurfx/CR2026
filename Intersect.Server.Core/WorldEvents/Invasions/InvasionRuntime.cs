@@ -63,6 +63,7 @@ internal static partial class InvasionRuntime
         public ConcurrentDictionary<Guid, long> ContributionHealing { get; } = [];
         public Dictionary<Guid, Npc> ActiveNpcs { get; } = [];
         public Dictionary<Guid, long> NextObjectiveHitAt { get; } = [];
+        public HashSet<Guid> CombatMapIds = [];
         public bool Completed { get; set; }
     }
 
@@ -192,7 +193,7 @@ internal static partial class InvasionRuntime
         if (attacker is not Player player)
             return;
 
-        if (!SessionsById.TryGetValue(npc.InvasionSessionId, out var session))
+        if (!SessionsById.TryGetValue(npc.InvasionSessionId, out var session) || session.Completed)
             return;
 
         session.Participants.TryAdd(player.Id, 0);
@@ -205,12 +206,23 @@ internal static partial class InvasionRuntime
 
     internal static void RegisterHealingContribution(Entity healer, Player healedPlayer, long effectiveHealing)
     {
-        if (effectiveHealing <= 0 || healer is not Player healingPlayer)
+        if (effectiveHealing <= 0 || healer is not Player healingPlayer ||
+            !healingPlayer.InGame || healingPlayer.IsDisposed || !healedPlayer.InGame || healedPlayer.IsDisposed ||
+            healingPlayer.MapInstanceId != MapInstance.OverworldInstanceId ||
+            healedPlayer.MapInstanceId != MapInstance.OverworldInstanceId || healingPlayer.MapId != healedPlayer.MapId)
             return;
 
         foreach (var session in SessionsById.Values)
         {
             if (session.Completed || !session.Participants.ContainsKey(healedPlayer.Id))
+                continue;
+
+            // A defender can leave for another activity while the invasion continues.
+            // Healing there must not create participation in the old encounter.
+            var mapId = healedPlayer.MapId;
+            if (!session.Objectives.Any(target => target.MapId == mapId) &&
+                !session.Definition.Waves.Any(wave => wave.Spawns.Any(spawn => spawn.SpawnMapId == mapId)) &&
+                !Volatile.Read(ref session.CombatMapIds).Contains(mapId))
                 continue;
 
             session.Participants.TryAdd(healingPlayer.Id, 0);
@@ -913,7 +925,7 @@ internal static partial class InvasionRuntime
                     : Math.Max(0L, (long)Math.Round(reward));
 
                 if (xp > 0)
-                    player.GiveExperience(xp);
+                    xp = player.GiveExperienceAward(xp);
             }
 
             player.SendPacket(

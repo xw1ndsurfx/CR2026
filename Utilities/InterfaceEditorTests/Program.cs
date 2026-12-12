@@ -18,6 +18,11 @@ internal static class Program
     }
     private static void Run()
     {
+        if (Environment.GetCommandLineArgs().Contains("--world-events-only"))
+        {
+            typeof(Options).GetProperty(nameof(Options.Instance))!.SetValue(null, new Options());
+            WorldEventEditorTests.Run(); return;
+        }
         if (Environment.GetCommandLineArgs().Any(a => a is "--racing-only" or "--mount-racing-only"))
         {
             typeof(Options).GetProperty(nameof(Options.Instance))!.SetValue(null, new Options());

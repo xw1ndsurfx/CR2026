@@ -268,7 +268,8 @@ public partial class Npc : Entity
                 );
             }
 
-            Intersect.Server.WorldEvents.WorldBosses.WorldBossRuntime.OnNpcDied(this);
+            Intersect.Server.WorldEvents.WorldBosses.WorldBossRuntime.OnNpcDied(this,
+                defeated: killer != null || GetVital(Vital.Health) <= 0);
             DungeonRunRuntime.OnNpcDied(this,killer);
 
             if (MapController.TryGetInstanceFromMap(MapId, MapInstanceId, out var instance))
