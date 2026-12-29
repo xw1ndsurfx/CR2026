@@ -19,6 +19,10 @@
 
 ## État des fonctionnalités — distinction code / validation
 
+### Ajout du 11 décembre 2026 : validation du quartier général de guilde
+
+Les [correctifs du QG](Documentation/Playtests/Guild-Headquarters-2026-12-11.fr.md) sont préparés localement sur `codex/guild-headquarters-validation`, depuis `main` après la PR 289. Ils traitent les actions rapides, le nettoyage des anciennes sessions et les confirmations de dépense après changement de droits. Les 15 médias existants sont vérifiés et présents dans le client et l'éditeur privés. Deux salles dédiées sont configurées sur une copie SQLite indépendante, avec un serveur limité à `127.0.0.1:61863`. Les deux cycles de démarrage/arrêt et l'intégrité des sept bases sont validés. La recette connectée membre/visiteur reste à effectuer ; les rendus logiciels ne remplacent pas l'écoute et l'affichage natifs. Aucune publication ni fusion de ces correctifs n'est effectuée. Les clients installés et Intel HD 3000 restent séparés.
+
 ### Ajout du 11 décembre 2026 : validation du combat PvE avancé
 
 Les [correctifs et leur validation](Documentation/AdvancedCombat/Validation-2026-12-11.fr.md) sont préparés localement sur `codex/advanced-pve-validation`, depuis `main` après la PR 285. Ils protègent les fenêtres d'esquive/parade/riposte, corrigent le panneau d'endurance et les touches du tutoriel, et livrent les huit sons existants au client et à l'éditeur. Les tests automatisés, les 36 aperçus EN/FR/ES et deux cycles du serveur sur la copie SQLite isolée passent. Nicolas confirme la recette en jeu le 11 décembre (« tout est testé »). Les clients installés, dont Intel HD 3000, sont conservés séparément. La publication est demandée après la recette utilisateur ; la fusion reste à effectuer.

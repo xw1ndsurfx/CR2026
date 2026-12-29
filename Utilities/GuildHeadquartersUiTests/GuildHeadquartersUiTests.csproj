@@ -4,5 +4,6 @@
     <ProjectReference Include="../../Intersect.Client.Core/Intersect.Client.Core.csproj" />
     <Compile Include="../PokerUiTests/TestContentManager.cs" Link="TestContentManager.cs" />
     <Compile Include="../RoyalContractsUiTests/DrawingRenderer.cs" Link="DrawingRenderer.cs" />
+    <Compile Include="../EquipmentLoadoutUiTests/EquipmentSkin.cs" Link="EquipmentSkin.cs" />
   </ItemGroup>
 </Project>

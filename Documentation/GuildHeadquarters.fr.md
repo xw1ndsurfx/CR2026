@@ -1,5 +1,7 @@
 # Quartier général de guilde
 
+Validation et correctifs du 11 décembre : [rapport sur la copie isolée](Playtests/Guild-Headquarters-2026-12-11.fr.md). La recette connectée membre/visiteur reste à terminer.
+
 Version de développement du 21 novembre 2026, sur `codex/guild-headquarters`, issue de `main` après la PR 277. Pas de déploiement dans le serveur ou les clients installés. Le client privé Intel HD 3000 reste séparé.
 
 ## Fonctionnement
